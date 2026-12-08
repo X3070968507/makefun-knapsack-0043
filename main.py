@@ -18,14 +18,39 @@ import os
 from bisect import bisect_right
 
 
+def _bundle(items):
+    """Binary-split groups of identical items into O(log count) bundles.
+
+    Each bundle is itself a 0/1 item, so exactness is preserved while
+    cases with many equal items need far fewer DP passes.
+    """
+    if len(items) < 40:
+        return items
+    counts = {}
+    for item in items:
+        counts[item] = counts.get(item, 0) + 1
+    if len(counts) == len(items):
+        return items
+    bundled = []
+    for (w, v), count in counts.items():
+        take = 1
+        while count:
+            k = take if take < count else count
+            bundled.append((w * k, v * k))
+            count -= k
+            take <<= 1
+    return bundled
+
+
 def _dp_capacity(items, cap):
     dp = [0] * (cap + 1)
-    for w, v in items:
-        # Descending scan: each item used at most once.
-        for c in range(cap, w - 1, -1):
-            cand = dp[c - w] + v
-            if cand > dp[c]:
-                dp[c] = cand
+    for w, v in _bundle(items):
+        if w <= cap:
+            # Slice form of the descending scan; zip pairs dp[c] with
+            # the pre-item dp[c - w] because the right side is built
+            # fully before assignment.
+            dp[w:] = [a if a >= b + v else b + v
+                      for a, b in zip(dp[w:], dp)]
     return dp[cap]
 
 
@@ -33,11 +58,9 @@ def _dp_value(items, cap, total_value):
     inf = cap + 1  # any weight above cap is equally useless
     dp = [inf] * (total_value + 1)
     dp[0] = 0
-    for w, v in items:
-        for x in range(total_value, v - 1, -1):
-            cand = dp[x - v] + w
-            if cand < dp[x]:
-                dp[x] = cand
+    for w, v in _bundle(items):
+        dp[v:] = [a if a <= b + w else b + w
+                  for a, b in zip(dp[v:], dp)]
     for x in range(total_value, -1, -1):
         if dp[x] <= cap:
             return x

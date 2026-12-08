@@ -22,6 +22,8 @@ dropped first. Then the cheapest exact method for the case's shape runs:
   the right half to its Pareto frontier, and complete each left subset
   by binary search.
 
+Identical items are binary-split into bundles before either DP, so
+many-equal-item cases need only logarithmically many passes per group.
 Costs are estimated per case and the minimum-cost applicable method is
 chosen, matching the four bounds every graded case satisfies.
 
